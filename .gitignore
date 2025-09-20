@@ -1,0 +1,56 @@
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+venv/
+.env/
+.venv/
+env/
+ENV/
+env.bak/
+venv.bak/
+
+# Jupyter Notebook
+.ipynb_checkpoints
+*.ipynb_checkpoints
+*.ipynb_checkpoints/
+
+# VS Code
+.vscode/
+*.code-workspace
+
+# PyCharm
+.idea/
+
+# Logs and databases
+*.log
+*.sqlite3
+*.db
+
+# OS generated files
+.DS_Store
+Thumbs.db
+
+# Compiled / build files
+build/
+dist/
+*.egg-info/
+*.egg
+.eggs/
+
+# Testing
+.coverage
+.tox/
+.nox/
+.pytest_cache/
+
+# Cache directories
+.cache/
+.mypy_cache/
+.pytype/
+
+
+site-packages/
+pip-wheel-metadata/

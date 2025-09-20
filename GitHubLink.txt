@@ -1,0 +1,5 @@
+
+Github URL for Task1 Part2
+
+https://github.com/Nwabueze/basicpy/blob/main/task1.ipynb
+

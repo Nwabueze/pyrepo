@@ -1,0 +1,199 @@
+import requests
+from bs4 import BeautifulSoup
+import pandas as pd
+import time
+
+# Generic helper
+def fetch_html(url):
+    try:
+        response = requests.get(url, timeout=10, headers={"User-Agent": "Mozilla/5.0"})
+        if response.status_code == 200:
+            return BeautifulSoup(response.text, "html.parser")
+    except Exception as e:
+        print("Error:", e)
+    return None
+
+# Guardian Scraper
+def scrape_guardian(category, url_pattern, limit=200):
+    data, page = [], 1
+    while len(data) < limit:
+        soup = fetch_html(url_pattern.format(page=page))
+        if not soup:
+            break
+
+        for article in soup.select("div[itemprop='headline'] a"):
+            link = article.get("href")
+            title = article.get_text(strip=True)
+            if link and title:
+                data.append({"title": title, "url": link, "category": category})
+
+        page += 1
+        time.sleep(1)
+    return data[:limit]
+
+# Punch Scraper
+def scrape_punch(category, url_pattern, limit=200):
+    data, page = [], 1
+    while len(data) < limit:
+        soup = fetch_html(url_pattern.format(page=page))
+        if not soup:
+            break
+
+        for article in soup.select("div.items a"):
+            link = article.get("href")
+            title = article.get_text(strip=True)
+            if link and title:
+                data.append({"title": title, "url": link, "category": category})
+
+        page += 1
+        time.sleep(1)
+    return data[:limit]
+
+# Vanguard Scraper
+def scrape_vanguard(category, url_pattern, limit=200):
+    data, page = [], 1
+    while len(data) < limit:
+        soup = fetch_html(url_pattern.format(page=page))
+        if not soup:
+            break
+
+        for article in soup.select("h3.entry-title a"):
+            link = article.get("href")
+            title = article.get_text(strip=True)
+            if link and title:
+                data.append({"title": title, "url": link, "category": category})
+
+        page += 1
+        time.sleep(1)
+    return data[:limit]
+
+
+category_sources = {
+    "Politics": {
+        "guardian": "https://guardian.ng/category/politics/page/{page}/",
+        "punch": "https://punchng.com/topics/politics/page/{page}/",
+        "vanguard": "https://www.vanguardngr.com/category/politics/page/{page}/"
+    },
+    "Business": {
+        "guardian": "https://guardian.ng/category/business/page/{page}/",
+        "punch": "https://punchng.com/topics/business/page/{page}/",
+        "vanguard": "https://www.vanguardngr.com/category/business/page/{page}/"
+    },
+    "Sports": {
+        "guardian": "https://guardian.ng/category/sport/page/{page}/",
+        "punch": "https://punchng.com/topics/sports/page/{page}/",
+        "vanguard": "https://www.vanguardngr.com/category/sports/page/{page}/"
+    },
+    "Health": {
+        "guardian": "https://guardian.ng/category/features/health/page/{page}/",
+        "punch": "https://punchng.com/topics/health/page/{page}/",
+        "vanguard": "https://www.vanguardngr.com/category/health/page/{page}/"
+    },
+    "Entertainment": {
+        "guardian": "https://guardian.ng/category/arts/page/{page}/",
+        "punch": "https://punchng.com/topics/entertainment/page/{page}/",
+        "vanguard": "https://www.vanguardngr.com/category/entertainment/page/{page}/"
+    },
+    "Lifestyle": {
+        "guardian": "https://guardian.ng/category/life/page/{page}/",
+        "punch": "https://punchng.com/topics/lifestyle/page/{page}/",
+        "vanguard": "https://www.vanguardngr.com/category/lifestyle/page/{page}/"
+    },
+    "Religion": {
+        "guardian": "https://guardian.ng/category/features/religion/page/{page}/",
+        "punch": "https://punchng.com/topics/religion/page/{page}/",
+        "vanguard": "https://www.vanguardngr.com/category/religion/page/{page}/"
+    }
+}
+
+
+all_data = []
+
+for category, sites in category_sources.items():
+    print(f"Scraping {category}...")
+
+    for site, url in sites.items():
+        if site == "guardian":
+            articles = scrape_guardian(category, url, limit=100)
+        elif site == "punch":
+            articles = scrape_punch(category, url, limit=100)
+        elif site == "vanguard":
+            articles = scrape_vanguard(category, url, limit=100)
+        else:
+            articles = []
+
+        all_data.extend(articles)
+
+
+df = pd.DataFrame(all_data)
+#df.drop_duplicates(subset=["url"])
+#df.to_csv("news_balanced.csv", index=False)
+
+#print("Done! Saved to news_balanced.csv")
+# print(df["category"].value_counts())
+
+
+import re
+from urllib.parse import urlparse
+
+def extract_category(url, text=""):
+    try:
+        # Make sure inputs are strings
+        url = str(url) if url is not None else ""
+        text = str(text) if text is not None else ""
+
+        url_lower = url.lower()
+        path_parts = urlparse(url_lower).path.strip("/").split("/")
+
+        # URL-based rules
+        if any("politic" in part for part in path_parts):
+            return "Politics"
+        elif any(re.fullmatch(r"sport[s]?", part) for part in path_parts):
+            return "Sports"
+        elif any("business" in part or "economy" in part for part in path_parts):
+            return "Business"
+        elif any("health" in part for part in path_parts):
+            return "Health"
+        elif any("entertain" in part or "arts" in part for part in path_parts):
+            return "Entertainment"
+        elif any("general" in part or "feature" in part for part in path_parts):
+            return "General"
+        elif any("religion" in part or "church" in part or "mosque" in part for part in path_parts):
+            return "Religion"
+        elif any("lifestyle" in part or "life" in part for part in path_parts):
+            return "Lifestyle"
+        elif any("news" in part for part in path_parts):
+            return "Other"
+
+        # Content-based fallback
+        text_lower = text.lower()
+        if "politics" in text_lower or "election" in text_lower:
+            return "Politics"
+        elif "sport" in text_lower:
+            return "Sports"
+        elif "business" in text_lower or "economy" in text_lower:
+            return "Business"
+        elif "health" in text_lower:
+            return "Health"
+        elif "entertainment" in text_lower or "movie" in text_lower or "music" in text_lower:
+            return "Entertainment"
+        elif "religion" in text_lower or "church" in text_lower or "mosque" in text_lower:
+            return "Religion"
+        elif "lifestyle" in text_lower:
+            return "Lifestyle"
+
+        return "Other"
+    except Exception as e:
+        return "Other"
+
+df = df.drop_duplicates(subset=["url"])
+df.to_csv("news_balanced.csv", index=False)
+
+print("Saved to news_balanced.csv")
+#print(df["category"].value_counts())
+
+df["category"] = df.apply(
+    lambda row: extract_category(row["url"], row.get("text", "")),
+    axis=1
+)
+
